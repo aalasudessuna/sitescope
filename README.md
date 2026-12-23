@@ -16,35 +16,54 @@ SiteScope analyzes a website's HTML and returns a weighted health score (0–100
 
 ## Tech Stack
 
-- [Next.js 14](https://nextjs.org/) (App Router)
+- [Next.js 16](https://nextjs.org/) (App Router)
 - [TypeScript](https://www.typescriptlang.org/)
 - [Tailwind CSS](https://tailwindcss.com/)
 - [Cheerio](https://cheerio.js.org/) for server-side HTML parsing
-- [Supabase](https://supabase.com/) (planned: auth + audit history)
 
 ## Getting Started
 
-\`\`\`bash
+```bash
 npm install
 npm run dev
-\`\`\`
+```
 
 Open [http://localhost:3000](http://localhost:3000) and enter any URL to run an audit.
 
 ## Project Structure
 
-\`\`\`
+```
 app/
 ├── api/audit/route.ts   # API route that runs the audit
 ├── page.tsx              # Main UI
 └── layout.tsx             # Root layout
 lib/
-└── audit-engine.ts        # Core scoring and check logic
-\`\`\`
+├── audit-engine.ts        # Core scoring and check logic
+└── safe-fetch.ts          # Downloads the page without exposing the server's network
+```
+
+## Security
+
+The server downloads an address typed by a stranger, so it has to be protected against server-side request forgery (SSRF):
+
+- Only `http` and `https` on their default ports are allowed
+- Private, loopback, link-local, and reserved addresses are refused, for IPv4 and IPv6
+- The address is checked at the moment the socket connects, so a DNS answer cannot change in between
+- Every redirect goes through the same checks
+- Responses are limited to 3 MB and 8 seconds
+
+There is no rate limit yet, so add one before running a busy public copy.
+
+## Tests
+
+```bash
+npm test
+```
 
 ## Roadmap
 
-- [ ] Supabase auth (save and revisit past audits)
+- [ ] Rate limiting per visitor
+- [ ] Accounts and audit history
 - [ ] Lighthouse-style performance metrics
 - [ ] Exportable PDF reports
 

@@ -1,24 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { runAudit } from '@/lib/audit-engine';
+import { AuditError } from '@/lib/safe-fetch';
+
+export const runtime = 'nodejs';
+
+const MAX_URL_LENGTH = 2048;
 
 export async function POST(req: NextRequest) {
+  let url: unknown;
   try {
-    const body = await req.json();
-    const { url } = body as { url?: string };
+    ({ url } = await req.json());
+  } catch {
+    url = undefined;
+  }
 
-    if (!url || typeof url !== 'string') {
-      return NextResponse.json({ error: 'Geçerli bir "url" değeri gerekli.' }, { status: 400 });
-    }
+  if (typeof url !== 'string' || !url.trim() || url.length > MAX_URL_LENGTH) {
+    return NextResponse.json({ error: 'Geçerli bir "url" değeri gerekli.' }, { status: 400 });
+  }
 
-    const result = await runAudit(url);
-
-    return NextResponse.json(result, { status: 200 });
+  try {
+    return NextResponse.json(await runAudit(url));
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Denetim sırasında bilinmeyen bir hata oluştu.';
-    const isTimeout = message.toLowerCase().includes('abort');
-    return NextResponse.json(
-      { error: isTimeout ? 'Hedef site zamanında yanıt vermedi.' : message },
-      { status: 502 },
-    );
+    if (err instanceof AuditError) {
+      return NextResponse.json({ error: err.message }, { status: 422 });
+    }
+    console.error(err);
+    return NextResponse.json({ error: 'Denetim sırasında beklenmeyen bir hata oluştu.' }, { status: 500 });
   }
 }

@@ -93,10 +93,14 @@ export default function Home() {
           <div className="glass flex items-center gap-2 rounded-2xl p-2 shadow-lg">
             <input
               type="text"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              aria-label="Denetlenecek site adresi"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="ornek.com"
-              className="flex-1 bg-transparent px-4 py-3 font-mono text-sm text-mist placeholder:text-mist/30 focus:outline-none"
+              className="min-w-0 flex-1 bg-transparent px-4 py-3 font-mono text-sm text-mist placeholder:text-mist/50"
             />
             <button
               type="submit"
@@ -107,7 +111,7 @@ export default function Home() {
             </button>
           </div>
           {error && (
-            <p className="mt-3 text-center text-sm text-coral">{error}</p>
+            <p role="alert" className="mt-3 text-center text-sm text-coral">{error}</p>
           )}
         </form>
 
@@ -156,16 +160,15 @@ export default function Home() {
                 </div>
               </div>
               <div className="text-center md:text-left">
-                <p className="font-mono text-xs text-mist/40">{result.url}</p>
+                <p className="break-all font-mono text-xs text-mist/60">{result.url}</p>
                 <p className="mt-1 text-lg font-medium text-mist">
                   {result.meta.title || 'Başlık bulunamadı'}
                 </p>
                 <p className="mt-1 text-sm text-mist/50">
                   {result.meta.description || 'Meta açıklaması bulunamadı.'}
                 </p>
-                <div className="mt-3 flex flex-wrap justify-center gap-3 text-xs text-mist/40 md:justify-start">
+                <div className="mt-3 flex flex-wrap justify-center gap-3 text-xs text-mist/60 md:justify-start">
                   <span>HTTP {result.meta.statusCode}</span>
-                  <span>·</span>
                   <span>{result.meta.loadTimeMs}ms yanıt süresi</span>
                 </div>
               </div>
@@ -182,11 +185,12 @@ export default function Home() {
                         : 'bg-coral/15 text-coral'
                     }`}
                   >
-                    {check.passed ? '✓' : '✕'}
+                    <span aria-hidden="true">{check.passed ? '✓' : '✕'}</span>
+                    <span className="sr-only">{check.passed ? 'Geçti' : 'Kaldı'}</span>
                   </div>
-                  <div className="flex-1">
+                  <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-mist">{check.label}</p>
-                    <p className="mt-0.5 text-xs text-mist/45">{check.detail}</p>
+                    <p className="mt-0.5 break-words text-xs text-mist/60">{check.detail}</p>
                   </div>
                 </div>
               ))}
@@ -196,7 +200,7 @@ export default function Home() {
 
         {/* Empty state hint */}
         {!result && !loading && (
-          <p className="text-center text-xs text-mist/30">
+          <p className="text-center text-xs text-mist/60">
             Örnek: github.com, vercel.com veya kendi sitenin adresini yazıp dene.
           </p>
         )}

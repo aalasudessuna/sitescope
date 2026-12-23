@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio';
+import { fetchPage } from './safe-fetch';
 
 export interface AuditCheck {
   id: string;
@@ -20,39 +21,16 @@ export interface AuditResult {
   };
 }
 
-const TIMEOUT_MS = 8000;
-
-async function fetchWithTimeout(url: string): Promise<{ html: string; status: number; ms: number }> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  const start = Date.now();
-
-  try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'SiteScopeBot/1.0 (+https://sitescope.dev)',
-      },
-      redirect: 'follow',
-    });
-    const html = await res.text();
-    return { html, status: res.status, ms: Date.now() - start };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-function normalizeUrl(input: string): string {
-  let url = input.trim();
-  if (!/^https?:\/\//i.test(url)) {
-    url = `https://${url}`;
-  }
-  return url;
-}
-
 export async function runAudit(rawUrl: string): Promise<AuditResult> {
-  const url = normalizeUrl(rawUrl);
-  const { html, status, ms } = await fetchWithTimeout(url);
+  const { html, status, ms, finalUrl } = await fetchPage(rawUrl);
+  return auditHtml(html, { url: finalUrl, status, ms });
+}
+
+/** Scores a page that has already been downloaded. No network, so it is easy to test. */
+export function auditHtml(
+  html: string,
+  { url, status, ms }: { url: string; status: number; ms: number },
+): AuditResult {
   const $ = cheerio.load(html);
 
   const checks: AuditCheck[] = [];
@@ -127,7 +105,8 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
 
   // --- Accessibility checks ---
   const images = $('img');
-  const imagesMissingAlt = images.filter((_, el) => !$(el).attr('alt')).length;
+  // alt="" is correct for decorative images; only a missing attribute is a problem.
+  const imagesMissingAlt = images.filter((_, el) => $(el).attr('alt') === undefined).length;
   checks.push({
     id: 'img-alt',
     label: 'Tüm <img> etiketlerinde alt metni var',
@@ -152,8 +131,9 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
     .filter((_, el) => {
       const $el = $(el);
       const hasText = $el.text().trim().length > 0;
-      const hasAriaLabel = !!$el.attr('aria-label');
-      return !hasText && !hasAriaLabel;
+      const hasLabel = ['aria-label', 'aria-labelledby', 'title'].some((name) => $el.attr(name)?.trim());
+      const hasImageText = $el.find('img[alt]').toArray().some((img) => $(img).attr('alt')?.trim());
+      return !hasText && !hasLabel && !hasImageText;
     })
     .length;
   const buttonCount = $('button').length;
